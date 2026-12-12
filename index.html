@@ -169,14 +169,17 @@ m_dc:'Disconnected',m_rc:'Reconnected',m_ready:'Ready',m_wt:'Waiting',m_sub:'Clu
 m_cl:'Write a clue about your word in one word or a short phrase. Do not say the word itself.',m_send:'Submit clue',m_clph:'Your clue…',m_noclue:'No clue',m_clues:'All clues',m_talk:'Read the clues and discuss. Who is the spy?',m_hl:'The host left, the game cannot continue.',m_nh:'A new host was chosen',m_cd:'Clue submitted',m_dur:'Discussion time',
 fin_q:'Tap here when finished',fin_h:'Tap 3 times to unlock',m_done:'Finished',m_dw:'You are done. Waiting for others',hs_t:'Hotspot mode (no internet)',hs_d:'Everyone connects to one phone\'s hotspot and plays. No mobile data needed.',hs_host:'I will host',hs_ph:'Host IP, e.g. 192.168.43.1',hs_join:'Join',hs_on:'Hotspot mode is on. No internet needed.',hs_open:'Friends open this address in their phone browser:',hs_err:'Could not connect to the host. Check the hotspot and the IP.',hs_bad:'Enter the IP correctly.',m_p_first:'📦 Open your box',m_p_clue:'✍️ Time to write a clue!',m_p_talk:'💬 Discussion time',m_p_vote:'🗳 Vote now!',m_p_result:'🏁 Results'});
 
+Object.assign(T.bn,{m_rv:'ভোটের জন্য প্রস্তুত',m_rvb:'ভোটে যেতে চাই'});Object.assign(T.en,{m_rv:'Ready to vote',m_rvb:"I'm ready to vote"});
+Object.assign(T.bn,{m_mq:'আপনারা কি একসাথে বসে খেলছেন, নাকি দূরে আছেন?',m_near:'🪑 একসাথে আছি',m_far:'🌐 দূরে আছি',m_talkn:'সবাই মুখে মুখে ক্লু বলে আলোচনা করো। কাকে স্পাই মনে হয়?'});
+Object.assign(T.en,{m_mq:'Are you playing in the same place, or remotely?',m_near:'🪑 Same place',m_far:'🌐 Remote',m_talkn:'Say your clues out loud and discuss. Who is the spy?'});
 const FIN={n:0,t:0,open:0};
-function finW(k){if(!FIN.open)return `<button class="fin" onclick="finOpen()">➤ ${t('fin_q')}</button>`;
+function finW(k){if(!FIN.open)return `<button class="fin" onclick="finOpen()">➤ ${t(k=='mp'?'m_rvb':'fin_q')}</button>`;
 return `<div class="finp"><button class="fins" onclick="finClose()">✕</button><p class="tag">${t('fin_h')}</p><button class="finlk" onclick="finTap('${k}')">${FIN.n>=3?'🔓':'🔒'}<span>${'●'.repeat(FIN.n)+'○'.repeat(3-FIN.n)}</span></button></div>`}
 function finOpen(){FIN.open=1;FIN.n=0;R()}
 function finClose(){FIN.open=0;FIN.n=0;clearTimeout(FIN.t);R()}
 function finTap(k){FIN.n++;clearTimeout(FIN.t);snd(440+FIN.n*110,.08);vib(20);if(FIN.n>=3){FIN.open=0;FIN.n=0;if(k=='mp')mpDone();else finOff();return}FIN.t=setTimeout(()=>{FIN.n=0;R()},2500);R()}
 function finOff(){const r=S.r;if(!r||r.phase!='timer')return;r.phase='again';r.done=[];snd(660,.5);vib([30,40,30]);save();R()}
-const MPS=()=>({ch:null,host:false,id:'',name:'',code:'',s:null,G:null,snap:null,word:null,show:0,err:'',busy:0,recv:0,lockedR:-1,votedR:-1,cluedR:-1,doneR:-1,clueTxt:'',jc:'',online:new Set(),psync:0,rec:{},dcSeen:{},hl:0});
+const MPS=()=>({ch:null,host:false,id:'',name:'',code:'',s:null,G:null,snap:null,word:null,show:0,err:'',busy:0,recv:0,lockedR:-1,votedR:-1,cluedR:-1,doneR:-1,clueTxt:'',jc:'',online:new Set(),gone:{},psync:0,rec:{},dcSeen:{},hl:0});
 let M=Object.assign(MPS(),{jc:''});
 if(['mp','lobby','mgame'].includes(S.scr))S.scr='home';
 const LOCAL=/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname)&&location.protocol=='http:';
@@ -199,10 +202,10 @@ const wh=w=>S.lang=='bn'?`${w.b}<small>${w.e}</small>`:`${w.e}<small>${w.b}</sma
 const rr=()=>{if(M.show)return;const a=document.activeElement;if(a&&a.id=='clue')return;R()};
 function toast(m){const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),2300);try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}}
 function effS(s){if(s=='mp'||s=='lobby')return 'setup';if(s=='mgame')return {first:'play',clue:'play',talk:'set',vote:'vote',result:'result'}[M.s&&M.s.phase]||'play';return s}
-function effV(s){if(s=='result'&&S.r&&S.r.res)return S.r.res.C>S.n/2?'win':'lose';if(s=='mgame'&&M.s&&M.s.phase=='result'&&M.s.res)return M.s.res.C>M.s.players.length/2?'win':'lose';return ''}
+function effV(s){if(s=='result'&&S.r&&S.r.res)return S.r.res.C>S.n/2?'win':'lose';if(s=='mgame'&&M.s&&M.s.phase=='result'&&M.s.res)return M.s.res.C>(M.s.res.n||M.s.players.length)/2?'win':'lose';return ''}
 function genCode(){const a='ABCDEFGHJKLMNPQRSTUVWXYZ';let c='';for(let i=0;i<4;i++)c+=a[crypto.getRandomValues(new Uint32Array(1))[0]%a.length];return c}
 function mpSend(p){try{M.ch&&M.ch.send({type:'broadcast',event:'m',payload:p})}catch(e){}}
-function pub(){const G=M.G,sh=['talk','vote','result'].includes(G.phase);return{code:G.code,hostId:G.hostId,phase:G.phase,round:G.round,players:G.players,locked:G.locked,clued:G.clued||[],done:G.done||[],clues:sh?G.clues:null,voted:G.voted,rem:['clue','talk','vote'].includes(G.phase)?Math.max(0,G.dl-Date.now()):0,dur:G.dur,scores:G.scores,res:G.res}}
+function pub(){const G=M.G,sh=['talk','vote','result'].includes(G.phase);return{code:G.code,hostId:G.hostId,mode:G.mode,phase:G.phase,round:G.round,players:G.players,locked:G.locked,clued:G.clued||[],done:G.done||[],clues:sh?G.clues:null,voted:G.voted,rem:['clue','talk','vote'].includes(G.phase)?Math.max(0,G.dl-Date.now()):0,dur:G.dur,scores:G.scores,res:G.res}}
 function snapG(){const g=Object.assign({},M.G);delete g.tmo;return g}
 function push(force){const prev=M.s&&M.s.phase;M.s=pub();M.recv=Date.now();mpSend({t:'state',s:M.s,g:snapG()});ss('sbG',snapG());if(S.scr=='lobby'&&M.s.phase!='lobby')S.scr='mgame';
  if(prev!=M.s.phase){M.show=0;if(prev&&M.s.phase!='lobby')toast(t('m_p_'+M.s.phase));R()}else if(force)R();else rr()}
@@ -237,19 +240,30 @@ if(M.host){const G=M.G;
 const has=id=>M.G.players.some(x=>x.id==id);
 function armTimer(){const G=M.G;clearTimeout(G.tmo);if(!['clue','talk','vote'].includes(G.phase))return;const ph=G.phase,rd=G.round;G.tmo=setTimeout(()=>{const g=M.G;if(!M.host||!g||g.phase!=ph||g.round!=rd)return;if(ph=='clue')hTalk();else if(ph=='talk')hVoteStart();else hFinish()},Math.max(0,G.dl-Date.now())+300)}
 function hPhase(ph,sec){const G=M.G;G.phase=ph;G.dl=Date.now()+sec*1000;armTimer();push(1)}
-function hLock(id){const G=M.G;if(G.phase!='first'||!has(id)||G.locked.includes(id))return;G.locked.push(id);if(G.locked.length>=G.players.length)hClueStart();else push()}
+function hLock(id){const G=M.G;if(G.phase!='first'||!has(id)||G.locked.includes(id))return;G.locked.push(id);if(!hCheck())push()}
 function hClueStart(){const G=M.G;if(G.phase!='first')return;G.clued=[];G.clues={};hPhase('clue',CLUE_SEC)}
-function hClue(id,text){const G=M.G;if(G.phase!='clue'||!has(id)||G.clued.includes(id))return;G.clues[id]=String(text||'').trim().slice(0,24);G.clued.push(id);if(G.clued.length>=G.players.length)hTalk();else push()}
+function hClue(id,text){const G=M.G;if(G.phase!='clue'||!has(id)||G.clued.includes(id))return;G.clues[id]=String(text||'').trim().slice(0,24);G.clued.push(id);if(!hCheck())push()}
 function hTalk(){if(M.G.phase=='clue'){M.G.done=[];hPhase('talk',M.G.dur)}}
-function hDone(id){const G=M.G;if(G.phase!='talk'||!has(id)||(G.done||[]).includes(id))return;G.done=(G.done||[]).concat(id);if(G.done.length>=G.players.length)hVoteStart();else push()}
+function hDone(id){const G=M.G;if(G.phase!='talk'||!has(id)||(G.done||[]).includes(id))return;G.done=(G.done||[]).concat(id);if(!hCheck())push()}
 function hVoteStart(){const G=M.G;if(G.phase!='talk')return;G.voted=[];G.votes={};hPhase('vote',VOTE_SEC)}
-function hVote(id,to){const G=M.G;if(G.phase!='vote'||!has(id)||!has(to)||id==to||G.voted.includes(id))return;G.votes[id]=to;G.voted.push(id);if(G.voted.length>=G.players.length)hFinish();else push()}
-function hFinish(){const G=M.G;if(G.phase!='vote')return;clearTimeout(G.tmo);const n=G.players.length,sp=G.spyId;let C=0;const pts={};G.players.forEach(p=>pts[p.id]=0);
+function hVote(id,to){const G=M.G;if(G.phase!='vote'||!has(id)||!has(to)||id==to||G.voted.includes(id))return;G.votes[id]=to;G.voted.push(id);if(!hCheck())push()}
+function hFinish(){const G=M.G;if(G.phase!='vote')return;clearTimeout(G.tmo);const n=reqP().length,sp=G.spyId;let C=0;const pts={};G.players.forEach(p=>pts[p.id]=0);
 G.players.forEach(p=>{if(G.votes[p.id]===sp){C++;pts[p.id]+=1}});pts[sp]+=(C>n/2?0:1);
 G.players.forEach(p=>{const sc=G.scores[p.id];sc.p+=pts[p.id];if(G.votes[p.id]===sp)sc.c++});G.scores[sp].s++;
-G.res={spyId:sp,c:G.cw,s:G.sw,votes:G.votes,pts,C};G.phase='result';push(1)}
-function mpStart(){if(M.G.players.length>=3)mpRound()}
-function mpRound(){const G=M.G,cs=[...new Set(WORDS.map(w=>w.c))];let a,b,k,i=0;
+G.res={spyId:sp,c:G.cw,s:G.sw,votes:G.votes,pts,C,n};G.phase='result';push(1)}
+/* A player who has been offline for 15s+ is skipped automatically, so nobody can stall the game and the host needs no skip button. */
+const absent=id=>{if(id==M.id||!M.psync)return false;if(M.online.has(id)){delete M.gone[id];return false}M.gone[id]=M.gone[id]||Date.now();return Date.now()-M.gone[id]>15000};
+const reqP=()=>{const G=M.G,on=G.players.filter(p=>!absent(p.id));return on.length>=2?on:G.players};
+function hAfterLock(){const G=M.G;if(G.mode=='near'){G.clued=[];G.clues={};G.done=[];hPhase('talk',G.dur)}else hClueStart()}
+function hCheck(){const G=M.G;if(!G)return 0;const rq=reqP(),all=l=>rq.every(p=>(l||[]).includes(p.id));
+if(G.phase=='first'&&all(G.locked)){hAfterLock();return 1}
+if(G.phase=='clue'&&all(G.clued)){hTalk();return 1}
+if(G.phase=='talk'&&all(G.done)){hVoteStart();return 1}
+if(G.phase=='vote'&&all(G.voted)){hFinish();return 1}
+return 0}
+setInterval(()=>{if(M.host&&M.G&&M.psync&&['first','clue','talk','vote'].includes(M.G.phase))hCheck()},2000);
+function mpStart(mode){const G=M.G;if(G.phase!='lobby'||G.players.length<3)return;G.mode=mode=='near'?'near':'far';M.pick=0;mpRound()}
+function mpRound(){const G=M.G;if(!['lobby','result'].includes(G.phase))return;const cs=[...new Set(WORDS.map(w=>w.c))];let a,b,k,i=0;
 do{const ca=rnd(cs),cb=Math.random()<.4?ca:rnd(cs);a=rnd(WORDS.filter(w=>w.c==ca));b=rnd(WORDS.filter(w=>w.c==cb&&w.id!=a.id));k=[a.id,b.id].sort().join()}while(G.hist.includes(k)&&++i<60);
 G.hist=[...G.hist.slice(-2),k];G.round++;G.spyId=rnd(G.players).id;G.cw=a;G.sw=b;G.locked=[];G.clued=[];G.clues={};G.done=[];G.voted=[];G.votes={};G.res=null;G.phase='first';clearTimeout(G.tmo);
 const m={};G.players.forEach(p=>m[p.id]={e:(p.id==G.spyId?b:a).e,b:(p.id==G.spyId?b:a).b});G.words=m;
@@ -267,23 +281,23 @@ const plist=()=>`<div class="plist">${M.s.players.map((p,i)=>{const[ic,tx]=stat(
 const tmr=X=>{const tot=({clue:CLUE_SEC,talk:X.dur,vote:VOTE_SEC}[X.phase]||60)*1000,ms=Math.max(0,M.recv+X.rem-Date.now());return `<div class="timer" id="mtm" style="--tc:hsl(${Math.round(120*Math.min(1,ms/tot))} 90% 58%)"><span id="mt">${Math.ceil(ms/1000)}</span><i id="mbar" style="width:${ms/tot*100}%"></i></div>`};
 function mpView(s){
 const e=M.err?`<p class="err">${esc(M.err)}</p>`:'';
-if(s=='mp')return `<div class="mpf"><h2>🌐 ${t('multi')}</h2>${hsTop()}<input value="${esc(S.mpName||'')}" maxlength="16" placeholder="${t('m_name')}" oninput="S.mpName=this.value">`+(M.busy?`<p>${t('m_conn')}</p>`:`<button class="big" onclick="mpCreate()">${t('m_new')}</button><div class="card"><input class="cin" value="${esc(M.jc||'')}" maxlength="4" placeholder="${t('m_code')}" oninput="this.value=this.value.toUpperCase();M.jc=this.value"><button class="big" onclick="mpJoin()">${t('m_join')}</button></div>`)+e+(M.err?`<small>${esc(SB_URL)}</small>`:'')+hsBottom()+`<button onclick="go('home')">${t('bk')}</button></div>`;
+if(s=='mp')return `<div class="mpf"><h2>🌐 ${t('multi')} <small style="opacity:.6;font-size:12px">v2</small></h2>${hsTop()}<input value="${esc(S.mpName||'')}" maxlength="16" placeholder="${t('m_name')}" oninput="S.mpName=this.value">`+(M.busy?`<p>${t('m_conn')}</p>`:`<button class="big" onclick="mpCreate()">${t('m_new')}</button><div class="card"><input class="cin" value="${esc(M.jc||'')}" maxlength="4" placeholder="${t('m_code')}" oninput="this.value=this.value.toUpperCase();M.jc=this.value"><button class="big" onclick="mpJoin()">${t('m_join')}</button></div>`)+e+(M.err?`<small>${esc(SB_URL)}</small>`:'')+hsBottom()+`<button onclick="go('home')">${t('bk')}</button></div>`;
 const X=M.s,n=X.players.length,ph=X.phase;
-if(s=='lobby')return `<div class="top"><b>${t('m_code')}</b><button onclick="mpLeave()">⌂</button></div><div class="code">${X.code}</div><p class="tag">${t('m_hint')}</p>${LOCAL&&window.Android?`<p class="tag">${t('hs_open')}<br><b>${esc(localAddr())}</b></p>`:''}<div>${X.players.map((p,i)=>`<span class="pl" style="--h:${HUES[i%8]}">${esc(p.name)}${p.id==M.id?' ★':''}</span>`).join('')}</div><p>${n}/8</p>`+(M.host?`<p class="tag">${t('m_dur')}</p><div class="row">${[60,120].map(d=>`<button class="${d==X.dur?'on':''}" onclick="M.G.dur=${d};push(1)">${d}s</button>`).join('')}</div><button class="big" ${n<3?'disabled':''} onclick="mpStart()">${t('m_start')}</button>`+(n<3?`<p class="tag">${t('m_min')}</p>`:''):`<p class="tag">${t('m_wh')}</p>`);
+if(s=='lobby')return `<div class="top"><b>${t('m_code')}</b><button onclick="mpLeave()">⌂</button></div><div class="code">${X.code}</div><p class="tag">${t('m_hint')}</p>${LOCAL&&window.Android?`<p class="tag">${t('hs_open')}<br><b>${esc(localAddr())}</b></p>`:''}<div>${X.players.map((p,i)=>`<span class="pl" style="--h:${HUES[i%8]}">${esc(p.name)}${p.id==M.id?' ★':''}</span>`).join('')}</div><p>${n}/8</p>`+(M.host?`<p class="tag">${t('m_dur')}</p><div class="row">${[60,120].map(d=>`<button class="${d==X.dur?'on':''}" onclick="M.G.dur=${d};push(1)">${d}s</button>`).join('')}</div>${M.pick&&n>=3?`<div class="card"><p>${t('m_mq')}</p><button class="big" onclick="mpStart('near')">${t('m_near')}</button><button class="big" onclick="mpStart('far')">${t('m_far')}</button><button onclick="M.pick=0;R()">${t('bk')}</button></div>`:`<button class="big" ${n<3?'disabled':''} onclick="M.pick=1;R()">${t('m_start')}</button>`}`+(n<3?`<p class="tag">${t('m_min')}</p>`:''):`<p class="tag">${t('m_wh')}</p>`);
 const ix=meIx(),head=`<div class="top"><b>${t('rd')} ${X.round}</b><button onclick="mpLeave()">⌂</button></div>`;
 const ovl=btn=>{const w=mw();return `<div class="ov"><div class="card"><small>${t('m_box')}</small><h1>${w?wh(w):'…'}</h1>${btn}</div></div>`};
 const peek=`<button onclick="M.show=1;R()">👁 ${t('m_see')}</button>`+(M.show?ovl(`<button class="big" onclick="M.show=0;R()">${t('m_close')}</button>`):'');
 if(ph=='first'){const done=X.locked.includes(M.id)||M.lockedR==X.round;
  if(!done)return head+`<p>${t('m_h1')}</p><div class="grid"><button class="box" style="--h:${HUES[ix%8]}" onclick="M.show=1;R()"><em>📦</em>${t('m_box')}<small>${t('op')}</small></button></div>`+(M.show?ovl(`<button class="big" onclick="mpLock()">🔒 ${t('lk')}</button>`):'');
- return head+`<p>${t('m_wait')} (${X.locked.length}/${n})</p>`+plist()+(M.host?`<button onclick="hClueStart()">${t('m_force')}</button>`:'')}
+ return head+`<p>${t('m_wait')} (${X.locked.length}/${n})</p>`+plist()}
 if(ph=='clue'){const done=X.clued.includes(M.id)||M.cluedR==X.round;
  if(!done)return head+tmr(X)+`<div class="card"><p>${t('m_cl')}</p><input id="clue" maxlength="24" autocomplete="off" value="${esc(M.clueTxt||'')}" oninput="M.clueTxt=this.value" onkeydown="if(event.key=='Enter')mpClue()" placeholder="${t('m_clph')}"><button class="big" onclick="mpClue()">${t('m_send')}</button></div>`+peek;
  return head+tmr(X)+`<p>✓ ${t('m_cd')} (${X.clued.length}/${n})</p>`+plist()+peek}
-if(ph=='talk')return head+tmr(X)+`<p>${t('m_talk')}</p><h2>${t('m_clues')}</h2>`+X.players.map((p,i)=>{const c=X.clues&&X.clues[p.id];return `<div class="rw" style="--h:${HUES[i%8]}"><b>${esc(p.name)}</b>: ${c?esc(c):`<i>${t('m_noclue')}</i>`}</div>`}).join('')+((X.done||[]).includes(M.id)||M.doneR==X.round?`<p>✓ ${t('m_dw')} (${(X.done||[]).length}/${n})</p>`:finW('mp'))+plist()+peek+(M.host?`<button class="big" onclick="hVoteStart()">${t('vt')}</button>`:'');
+if(ph=='talk')return head+tmr(X)+(X.mode=='near'?`<p>${t('m_talkn')}</p>`:`<p>${t('m_talk')}</p><h2>${t('m_clues')}</h2>`+X.players.map((p,i)=>{const c=X.clues&&X.clues[p.id];return `<div class="rw" style="--h:${HUES[i%8]}"><b>${esc(p.name)}</b>: ${c?esc(c):`<i>${t('m_noclue')}</i>`}</div>`}).join(''))+((X.done||[]).includes(M.id)||M.doneR==X.round?`<p>✓ ${t('m_dw')} (${(X.done||[]).length}/${n})</p>`:(`<p class="tag">🗳 ${t('m_rv')}: ${(X.done||[]).length}/${n}</p>`+finW('mp')))+plist()+peek;
 if(ph=='vote'){const dn=X.voted.includes(M.id)||M.votedR==X.round;
  if(!dn)return head+tmr(X)+`<h2>${t('who')}</h2>`+X.players.map((p,j)=>p.id==M.id?'':`<button style="--h:${HUES[j%8]}" class="big pv" onclick="mpVote('${p.id}')">${esc(p.name)}</button>`).join('');
  return head+tmr(X)+`<p>${t('m_wait')} (${X.voted.length}/${n})</p>`+plist()}
-const q=X.res,win=q.C>n/2;
+const q=X.res,win=q.C>(q.n||n)/2;
 return `<div class="verdict ${win?'win':'lose'}">${win?t('cg'):t('es')}</div><h2>🕵️ ${t('sp')}: ${esc(nm(q.spyId))}</h2><div class="card"><p>${t('cw')}: <b>${wn(q.c)}</b></p><p>${t('sw')}: <b>${wn(q.s)}</b></p></div>`
 +X.players.map(p=>{const v=q.votes[p.id],ok=v===q.spyId;return `<div class="rw ${ok?'ok':''}">${esc(p.name)} → ${v?esc(nm(v)):'—'} ${ok?'✓':'✗'} <b>+${q.pts[p.id]}</b></div>`}).join('')
 +`<table><tr><th></th><th>${t('tt')}</th><th>${t('cr')}</th><th>${t('ts')}</th></tr>`+X.players.map(p=>{const c=X.scores[p.id];return `<tr><td>${esc(p.name)}</td><td><b>${c.p}</b></td><td>${c.c}</td><td>${c.s}</td></tr>`}).join('')+`</table>`
